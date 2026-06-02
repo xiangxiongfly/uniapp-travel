@@ -12,21 +12,33 @@
 		fetchHomeList
 	} from "../../api/api";
 
+	const refreshing = ref(false)
 	const keyword = ref("")
 	const banners = ref([])
 	const items = ref([])
 	const showTop = ref(false)
+	const loadmoreProps = ref({
+		status: 'loadmore',
+		marginTop: 0,
+		marginBottom: 50
+	})
 
 	onLoad(() => {
+		onRefresh()
+	})
+
+	const onRefresh = () => {
+		refreshing.value = true
 		fetchBanner().then((res) => {
 			banners.value = res.bannerList
 		})
 		fetchHomeList().then(res => {
 			items.value = res
+			refreshing.value = false
+			loadmoreProps.value.status = 'loadmore'
 		})
-	})
+	}
 
-	// 监听页面滚动
 	onPageScroll((e) => {
 		if (e.scrollTop > 300) {
 			showTop.value = true
@@ -36,9 +48,13 @@
 	})
 
 	onReachBottom(() => {
-		setTimeout(() => {
-			loadMore()
-		}, 1000)
+		if (loadmoreProps.value.status === 'loadmore') {
+			loadmoreProps.value.status = 'loading'
+			setTimeout(() => {
+				loadMore()
+				loadmoreProps.value.status = 'loadmore'
+			}, 1000)
+		}
 	})
 
 	const loadMore = () => {
@@ -67,28 +83,31 @@
 </script>
 <template>
 	<view class="container">
-		<up-search placeholder="请输入关键字" v-model="keyword" bg-color="#e3e3e3"></up-search>
-		<up-swiper class="swiper" v-if="banners.length>0" :list="banners" radius="8" autoplay heigth="160"
-			keyName="image" showTitle></up-swiper>
-		<up-notice-bar class="notice-bar" text="hello world!!!"></up-notice-bar>
-		<view class="list">
-			<up-waterfall columns="2" v-model="items">
-				<template v-slot:column="{colList,colIndex}">
-					<view class="item" v-for="(item,index) in colList" :key="index" @click="toDetail(item)">
-						<up-lazy-load :image="item.img" border-radius="16rpx" :index="index"></up-lazy-load>
-						<view class="title">{{item.title}}</view>
-						<view class="times">{{item.times}}</view>
-						<view class="tag">
-							<view class="tag-owner">{{item.tag[0]}}</view>
-							<view class="tag-text">{{item.tag[1]}}</view>
+		<up-pull-refresh :refreshing="refreshing" @refresh="onRefresh" :showLoadmore="true"
+			:loadmoreProps="loadmoreProps">
+			<up-search placeholder="请输入关键字" v-model="keyword" bg-color="#e3e3e3"></up-search>
+			<up-swiper class="swiper" v-if="banners.length>0" :list="banners" radius="8" autoplay heigth="160"
+				keyName="image" showTitle></up-swiper>
+			<up-notice-bar class="notice-bar" text="hello world!!!"></up-notice-bar>
+			<view class="list">
+				<up-waterfall columns="2" v-model="items">
+					<template v-slot:column="{colList,colIndex}">
+						<view class="item" v-for="(item,index) in colList" :key="index" @click="toDetail(item)">
+							<up-lazy-load :image="item.img" border-radius="16rpx" :index="index"></up-lazy-load>
+							<view class="title">{{item.title}}</view>
+							<view class="times">{{item.times}}</view>
+							<view class="tag">
+								<view class="tag-owner">{{item.tag[0]}}</view>
+								<view class="tag-text">{{item.tag[1]}}</view>
+							</view>
+							<view class="isDot" v-if="item.isDot">
+								{{item.isDot}}
+							</view>
 						</view>
-						<view class="isDot" v-if="item.isDot">
-							{{item.isDot}}
-						</view>
-					</view>
-				</template>
-			</up-waterfall>
-		</view>
+					</template>
+				</up-waterfall>
+			</view>
+		</up-pull-refresh>
 		<view class="top" v-if="showTop" @click="toTop">
 			<up-icon name="arrow-upward" size="28" color="#fff"></up-icon>
 		</view>
@@ -97,6 +116,7 @@
 <style lang="scss">
 	page {
 		background-color: rgb(240, 240, 240);
+		height: 100%;
 	}
 </style>
 <style scoped lang="scss">
